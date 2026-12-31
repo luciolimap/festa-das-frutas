@@ -16,13 +16,24 @@ try{
   passo('nenhuma fruta cortada na borda da figura');
 
   assert.equal(await a.js(`document.getElementById('musica').paused`),true);
-  await a.T('ligaSom()');await a.ate(`Object.keys(T('ondas')).length===5&&!document.getElementById('musica').paused&&document.getElementById('musica').currentTime>0`);
+  await a.T('ligaSom()');await a.ate(`Object.keys(T('ondas')).length===Object.keys(EFEITOS).length&&!document.getElementById('musica').paused&&document.getElementById('musica').currentTime>0`);
   await a.T(`(()=>{const o=ac.createBufferSource.bind(ac);window.N=0;ac.createBufferSource=()=>{N++;return o()}})()`);
-  await a.T(`fresh({});mkFruit(200,1000,3);mkFruit(300,1000,3);0`);await a.ate('N===2');
+  await a.T(`fresh({});mkFruit(200,1000,3);mkFruit(300,1000,3);0`);await a.ate('N===3');
   await clica(a,'mu');assert.equal(await a.js(`document.getElementById('musica').paused`),true);
-  await a.T(`fresh({});mkFruit(200,1000,3);mkFruit(300,1000,3);0`);await a.ate(`T('S.score')>0`);assert.equal(await a.js('N'),2);
+  await a.T(`fresh({});mkFruit(200,1000,3);mkFruit(300,1000,3);0`);await a.ate(`T('S.score')>0`);assert.equal(await a.js('N'),3);
   await clica(a,'mu');assert.equal(await a.js(`document.getElementById('musica').paused`),false);await a.T('fresh({})');
   passo('som: junção toca, música começa no toque, botão cala tudo');
+
+  const desliza=(id,v)=>a.js(`(()=>{const i=document.getElementById('${id}');i.value=${v};i.dispatchEvent(new Event('input'))})()`);
+  await a.T('fresh({cur:1,next:2});mkFruit(360,300,5);0');await clica(a,'pz');await espera(150);
+  const y=await a.T('fruits()[0].position.y');await espera(300);assert.equal(await a.T('fruits()[0].position.y'),y);
+  await clica(a,'mu');await desliza('vmu',100);assert.equal(await a.T('saidaMusica.gain.value'),1);assert.equal(await a.T('som'),true);
+  await desliza('vfx',0);assert.equal(await a.T('saidaEfeitos.gain.value'),0);assert.equal(await a.T('saidaMusica.gain.value'),1);
+  assert.equal(await a.js(`localStorage.getItem('festa-volume')`),'{"vmu":100,"vfx":0}');
+  if(process.env.FOTO)writeFileSync(process.env.FOTO,await a.foto());
+  await clica(a,'pk');await espera(300);assert.ok(await a.T('fruits()[0].position.y')>y);
+  await clica(a,'pz');await clica(a,'rs');await espera(100);assert.equal(await a.T('fruits().length'),0);assert.equal(await a.T('paused'),false);
+  passo('pausa: jogo para, cada slide mexe só no seu volume, continuar e recomeçar funcionam');
 
   // posições medidas no Fruity Fiesta: maçã solta em y=150 a 30 px por passo
   assert.deepEqual(await a.T(`fresh({});paused=true;(()=>{const f=mkFruit(360,150,5),v=[];Body.setVelocity(f,{x:0,y:30});for(let i=0;i<=35;i++){if(i%5===0)v.push(Math.round(f.position.y));Engine.update(engine,1000/60)}fresh({});return v})()`),[150,300,449,597,746,893,1041,1100]);
@@ -52,7 +63,7 @@ try{
   for(let i=0;i<4;i++){for(const x of[a,b])await x.T('cool=0;aim=90+'+i*170+';drop()');assert.equal(await a.T('S.next'),await b.T('S.next'))}
   passo('mesma sequência de frutas');
   await a.ate(`T('room').players[1].b.length>0`);await b.ate(`T('room').players[0].b.length>0`);
-  if(process.env.FOTO)writeFileSync(process.env.FOTO,await b.foto());
+  await clica(a,'pz');assert.equal(await a.T('paused'),false);assert.equal(await a.js(`document.getElementById('rs').hidden`),true);await clica(a,'pk');
   passo('um vê o pote do outro');
 
   await melancia(b);await a.ate(`T('ended')>0`);await b.ate(`T('ended')>0`);
@@ -78,7 +89,7 @@ try{
   await clica(a,'again');for(const x of[c,d])await x.ate(`T('playing')`);
   const e=await nav.aba('/#sala='+cod);await clica(e,'vir');await e.ate(`T('room')?.players.length===4`);
   assert.equal(await e.T('playing'),false);await e.T('melons=0');await melancia(e);await e.ate(`T('melons')===1`);await espera(1200);
-  assert.equal(await e.T('melons'),1);assert.equal(await e.T('won'),false);assert.equal(await e.js(`document.getElementById('pz').disabled`),false);
+  assert.equal(await e.T('melons'),1);assert.equal(await e.T('won'),false);
   passo('quem entra no meio joga solo até a próxima');
   const f=await nav.aba('/#sala='+cod);await clica(f,'vir');await f.ate(`document.getElementById('vm').textContent==='Sala cheia.'`);await f.fechar();
   passo('quinto jogador recebe sala cheia');
