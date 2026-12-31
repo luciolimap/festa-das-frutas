@@ -5,7 +5,7 @@ import {abrir,espera} from './navegador.mjs';
 const nav=await abrir({'/':readFileSync(new URL('../index.html',import.meta.url),'utf8')});
 const clica=(a,id)=>a.js(`document.getElementById('${id}').click()`);
 const texto=(a,id)=>a.js(`document.getElementById('${id}').textContent`);
-const melancia=a=>a.T(`mkFruit(180,560,9);mkFruit(230,560,9);0`);
+const melancia=a=>a.T(`mkFruit(130,530,F.length-2);mkFruit(270,530,F.length-2);0`);
 const passo=n=>console.log('ok',n);
 let falhou=false;
 try{
@@ -65,7 +65,7 @@ try{
   await clica(a,'again');for(const x of[c,d])await x.ate(`T('playing')`);
   const e=await nav.aba('/#sala='+cod);await clica(e,'vir');await e.ate(`T('room')?.players.length===4`);
   assert.equal(await e.T('playing'),false);await e.T('melons=0');await melancia(e);await e.ate(`T('melons')===1`);await espera(1200);
-  assert.equal(await e.T('melons'),1);assert.equal(await e.T('won'),false);assert.equal(await e.js(`document.getElementById('rs').disabled`),false);
+  assert.equal(await e.T('melons'),1);assert.equal(await e.T('won'),false);assert.equal(await e.js(`document.getElementById('pz').disabled`),false);
   passo('quem entra no meio joga solo até a próxima');
   const f=await nav.aba('/#sala='+cod);await clica(f,'vir');await f.ate(`document.getElementById('vm').textContent==='Sala cheia.'`);await f.fechar();
   passo('quinto jogador recebe sala cheia');
