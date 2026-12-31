@@ -226,7 +226,7 @@ function draw(c,l,x,y,a,s){const u=UNIT[l],r=F[l].r*(s||1);c.save();c.translate(
 
 // a fruta é cara de desenhar (gradientes, recorte, textura): desenha uma vez por tamanho de tela e carimba
 let sprites=[];
-const REACH=F.map((_,l)=>l===0?2.8:l===8?2.2:1.5);
+const REACH=F.map((_,l)=>l===0?2.8:l===8?2.2:l===6?2:1.5);
 function stamp(c,l,x,y,a,s){
   const e=REACH[l]*F[l].r;let i=sprites[l];
   if(!i){i=sprites[l]=document.createElement('canvas');i.width=i.height=Math.ceil(e*2*scale);const g=i.getContext('2d');g.scale(i.width/(e*2),i.width/(e*2));draw(g,l,e,e,0)}

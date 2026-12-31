@@ -10,6 +10,11 @@ const passo=n=>console.log('ok',n);
 let falhou=false;
 try{
   const a=await nav.aba('/');
+  const cortadas=await a.js(`T('F').flatMap((f,l)=>{T('stamp')(T('ctx'),l,0,0,0,1);const c=T('sprites')[l],n=c.width,g=c.getContext('2d');
+    return[[0,0,n,1],[0,n-1,n,1],[0,0,1,n],[n-1,0,1,n]].some(r=>g.getImageData(...r).data.some(v=>v))?[f.n]:[]})`);
+  assert.deepEqual(cortadas,[]);
+  passo('nenhuma fruta cortada na borda da figura');
+
   await a.T('melons=0');await melancia(a);
   await a.ate(`T('melons')===1`);assert.equal(await a.T('over'),false);
   passo('solo: melancia vira ponto e o jogo segue');
