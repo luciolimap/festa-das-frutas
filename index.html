@@ -36,12 +36,6 @@ header{position:absolute;left:0;top:0;width:100%;height:0}
 
 
 <style>
-#riv{width:100%;max-width:480px;display:flex;gap:8px;padding:0 14px 8px}
-#riv[hidden],.rv[hidden]{display:none}
-.rv{flex:1;display:flex;align-items:center;gap:8px;background:var(--card);border-radius:14px;padding:4px 8px;line-height:1.15;font-size:13px}
-.rv canvas{width:40px;height:71px;flex:none;background:var(--jar);border-radius:0 0 6px 6px}
-.rv b{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rv.fora{opacity:.45}
 #vd{border:0;border-radius:22px;background:var(--card);color:var(--ink);width:min(360px,92vw);padding:18px}
 #vd::backdrop{background:rgba(0,0,0,.5)}
 #vd h2{margin:0 0 8px;font-size:26px;line-height:1.1}
@@ -54,7 +48,6 @@ header{position:absolute;left:0;top:0;width:100%;height:0}
 #vl{margin:6px 0;padding-left:22px;overflow-wrap:anywhere}
 #vm{margin:10px 0 0;min-height:1.4em;font-size:14px}
 </style>
-<div id="riv" hidden></div>
 <dialog id="vd" aria-labelledby="vt">
   <h2 id="vt">Versus</h2>
   <form id="ventrar">
@@ -83,6 +76,18 @@ main{flex:1;width:100%;max-width:520px;display:flex;flex-direction:column;min-he
 #ov.on{display:flex}
 #ov h2{margin:0;font-size:40px;line-height:1.05}
 #ov p{margin:0;font-size:18px}
+#riv[hidden],.rv[hidden]{display:none}
+.rv{display:block;object-fit:contain}
+.rv.fora{opacity:.45}
+.duo{--n:2;flex-direction:row;gap:10px;max-width:calc(var(--n)*(56.25vh + 10px))}
+.duo #riv{display:contents}
+.duo .rv:not([hidden]){flex:1 1 0;width:0;height:100%}
+@media (max-aspect-ratio:1/1){
+.duo{padding:0 6px}
+.duo #riv{display:flex;flex:0 0 30%;flex-direction:column;justify-content:center;gap:10px}
+.duo .rv:not([hidden]){width:100%;height:auto;aspect-ratio:9/16;max-height:calc((100dvh - 30px)/(var(--n) - 1))}
+.duo .tb::before{content:"";position:absolute;inset:-7px}
+}
 .pri{background:var(--acc);color:#fff}
 .sec{background:var(--card);color:var(--ink)}
 </style>
@@ -98,6 +103,7 @@ main{flex:1;width:100%;max-width:520px;display:flex;flex-direction:column;min-he
     </header></div>
     <div id="ov"><h2 id="ot">Carregando…</h2><p id="op"></p><button class="pri" id="again">Jogar de novo</button></div>
   </div>
+  <div id="riv" hidden></div>
 </main>
 <style>
 #pd{border:0;padding:106px 0 0;background:none;color:var(--ink);width:min(350px,90vw);max-height:96vh;overflow:visible;text-align:center}
@@ -333,6 +339,7 @@ function fit(){
   if(!(w>0&&h>0))return;
   const dpr=Math.min(devicePixelRatio||1,2);cv.style.width=w+'px';cv.style.height=h+'px';cv.width=w*dpr;cv.height=h*dpr;scale=w/W*dpr;sprites=[];
   document.body.style.setProperty('--u',w/W+'px');stillLayer();
+  for(const c of $('riv').children){const q=c.getBoundingClientRect(),l=Math.round(Math.min(q.width,q.height*W/H)*dpr);if(l>0&&c.width!==l){c.width=l;c.height=Math.round(l*H/W)}}
   const fu=$('fundo'),g=fu.getContext('2d'),R=rng(4242);fu.width=innerWidth;fu.height=innerHeight;
   for(let i=0;i<14;i++){const l=Math.floor(R()*12);draw(g,l,R()*fu.width,(i+R())/14*fu.height,R()*2-1,(22+R()*34)/F[l].r)}
 }
@@ -367,8 +374,8 @@ function loop(t){
   }
   for(const p of parts){p.t+=dt;p.vy+=1500*dt;p.x+=p.vx*dt;p.y+=p.vy*dt}parts=parts.filter(p=>p.t<.55);
   if(fly&&(fly.t+=dt)>1.5)fly=null;
-  render();
-  if(playing&&t-sent>200){sent=t;report()}
+  render();rivais.forEach((p,i)=>renderRival($('riv').children[i],p,performance.now()));
+  if(playing&&t-sent>45){sent=t;report(true)}
   requestAnimationFrame(loop);
 }
 
@@ -400,23 +407,55 @@ $('bb').onclick=broom;$('bsh').onclick=shake;
 new ResizeObserver(fit).observe($('wrap'));
 
 // ---------- versus ----------
-// O anfitrião guarda a sala e a reenvia inteira; cada convidado só manda o próprio pote.
+// Tudo passa pelo anfitrião: ele decide o placar e repassa os quadros de cada pote.
 // ponytail: vence quem o anfitrião souber primeiro (ele leva a latência de vantagem) e ninguém confere trapaça
 const PRE='festa-das-frutas-',MAXP=4,ABC='ABCDEFGHJKLMNPQRSTUVWXYZ';
 let peer=null,myId='',host=null,guests=new Map(),code='',idle=15000,sent=0,seen=0,ended=0;
 const int=(v,a,b)=>Math.max(a,Math.min(b,Math.trunc(+v)||0));
-const cleanBoard=b=>Array.isArray(b)?b.slice(0,150).filter(q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&F[q[3]]):[];
-const cleanPlayer=p=>({id:String(p?.id),n:String(p?.n||'Jogador').slice(0,12),s:int(p?.s,0,1e9),m:int(p?.m,0,F.length-1),out:!!p?.out,b:cleanBoard(p?.b)});
+const cleanBoard=b=>Array.isArray(b)?b.slice(0,150).filter(q=>Array.isArray(q)&&q.length===5&&q.every(Number.isFinite)&&F[q[3]]):[];
+const cleanFrame=d=>({t:int(d.t,0,1e12),s:int(d.s,0,1e9),x:int(d.x,0,W),c:int(d.c,-1,4),nx:int(d.nx,0,4),b:cleanBoard(d.b)});
+const cleanPlayer=p=>({id:String(p?.id),n:String(p?.n||'Jogador').slice(0,12),s:int(p?.s,0,1e9),m:int(p?.m,0,F.length-1),out:!!p?.out});
 const myName=()=>$('vn').value.trim()||'Jogador';
-const mine=()=>({id:myId,n:myName(),seed:room?.seed,s:S.score,m:S.max,out:over,win:won,b:fruits().map(b=>[Math.round(b.position.x),Math.round(b.position.y),+b.angle.toFixed(2),b.lvl])});
+const mine=()=>({id:myId,n:myName(),seed:room?.seed,s:S.score,m:S.max,out:over,win:won,t:last-acc*1000,x:Math.round(aimX()),c:over||cool?-1:S.cur,nx:S.next,b:fruits().map(b=>[Math.round(b.position.x),Math.round(b.position.y),Math.round(b.angle*100),b.lvl,b.id])});
 const say=t=>{$('vm').textContent=t};
 
-function report(){if(host)host.send(mine());else{apply(myId,mine());sync()}}
+// quadro de animação pode ser pulado: em rede lenta, enfileirar só aumentaria o atraso
+const envia=(c,d,quadro)=>{if(!(quadro&&c.dataChannel?.bufferedAmount>16000))c.send(d)};
+function report(quadro){if(host)envia(host,mine(),quadro);else apply(myId,mine())}
 function apply(id,d){
   const p=room.players.find(p=>p.id===id);
   if(!p||!room.on||p.out||d?.seed!==room.seed)return;
-  const c=cleanPlayer(d);p.t=Date.now();p.s=c.s;p.m=c.m;p.b=c.b;
+  const c=cleanPlayer(d),q=cleanFrame(d);p.t=Date.now();p.s=c.s;p.m=c.m;
+  if(id!==myId)guarda(id,q);
+  for(const[k,g]of guests)if(k!==id)envia(g,{de:id,seed:room.seed,q},true);
   if(d.win)finish(p);else if(d.out){p.out=true;lastOne()}
+  if(d.win||d.out)sync();
+}
+// O pote do amigo é mostrado um pouco no passado, para sempre haver dois quadros entre os quais animar.
+const ATRASO=120,potes=new Map();let rivais=[];
+function guarda(id,q){
+  let p=potes.get(id);if(!p)potes.set(id,p={f:[],off:Infinity});
+  if(p.f.length&&q.t<=p.f[p.f.length-1].t)return;
+  // a menor diferença entre os relógios é a do pacote que não pegou fila; a folga acompanha rede que piora
+  p.off=Math.min(p.off+.5,performance.now()-q.t);p.f.push(q);if(p.f.length>40)p.f.shift();
+}
+function visto(id,agora){
+  const p=potes.get(id);if(!p)return null;
+  const f=p.f,T=agora-p.off-ATRASO;while(f.length>1&&f[1].t<=T)f.shift();
+  const[a,b]=f;if(!b)return a;
+  const k=Math.max(0,Math.min(1,(T-a.t)/(b.t-a.t))),m=(u,v)=>u+(v-u)*k,prox=new Map(b.b.map(q=>[q[4],q]));
+  return{...a,x:m(a.x,b.x),b:a.b.map(q=>{const w=prox.get(q[4]);return w?[m(q[0],w[0]),m(q[1],w[1]),m(q[2],w[2]),q[3],q[4]]:q})};
+}
+function renderRival(el,p,agora){
+  if(!still)return;
+  const c=el.getContext('2d'),q=visto(p.id,agora),k=el.width/W;
+  c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,el.width,el.height);c.drawImage(still,0,0,el.width,el.height);c.scale(k,k);
+  if(q){stamp(c,q.nx,580,45,0,30/F[q.nx].r);
+    for(const[x,y,a,l]of q.b)stamp(c,l,x,y,a/100,1);
+    if(q.c>=0&&!p.out)stamp(c,q.c,q.x,100,0,1)}
+  c.textAlign='left';c.textBaseline='middle';c.lineJoin='round';c.lineWidth=8;c.strokeStyle='#fff3e0';c.fillStyle='#6b3410';
+  const css=k/Math.min(devicePixelRatio||1,2),nome=Math.max(54,13/css),pts=Math.max(44,11/css);
+  [[p.n,nome*.65,nome],[(p.out?'Fora, ':'')+(q?.s??0)+' pontos',nome*1.1+pts*.6,pts]].forEach(([t,y,z])=>{c.font='800 '+z+'px "Baloo 2",sans-serif';c.strokeText(t,16,y,500);c.fillText(t,16,y,500)});
 }
 function lastOne(){const a=room.players.filter(p=>!p.out);if(room.on&&a.length<2)finish(a[0]||room.players[0])}
 // aba escondida congela o pote: sem isto, trocar de aba evitaria a eliminação
@@ -428,32 +467,31 @@ function sync(){for(const c of guests.values())c.send(room);view()}
 function launch(){
   if(!room||host||room.on||room.players.length<2)return;
   room.seed=1+Math.floor(Math.random()*2147483645);room.on=true;room.win='';
-  for(const p of room.players)Object.assign(p,{t:Date.now(),s:0,m:0,out:false,b:[]});
+  for(const p of room.players)Object.assign(p,{t:Date.now(),s:0,m:0,out:false});
   sync();
 }
 function view(){
-  $('ventrar').hidden=!!room;$('vlob').hidden=!room;$('riv').hidden=!room||room.players.length<2;
+  $('ventrar').hidden=!!room;$('vlob').hidden=!room;rivais=room?room.players.filter(p=>p.id!==myId):[];
+  const el=[...$('riv').children],n=rivais.length,mudou=el.filter(c=>!c.hidden).length!==n,duo=$('riv').parentElement;
+  $('riv').hidden=!n;duo.classList.toggle('duo',n>0);duo.style.setProperty('--n',n+1);
+  el.forEach((c,i)=>{const p=rivais[i];c.hidden=!p;if(p){c.classList.toggle('fora',p.out);c.setAttribute('aria-label','Pote de '+p.n+(p.out?', fora':', maior fruta '+F[p.m].n))}});
+  if(mudou)fit();
   if(!room)return;
   const me=room.players.find(p=>p.id===myId),win=room.players.find(p=>p.id===room.win);
   $('vsala').textContent=code;
   $('vl').replaceChildren(...room.players.map(p=>{const li=document.createElement('li');li.textContent=p.n+(p===me?' (você)':'');return li}));
   $('vgo').hidden=!!host;$('vgo').disabled=room.on||room.players.length<2;
-  if(room.on&&seen!==room.seed){seen=room.seed;if(me&&!me.out){playing=true;seq=rng(room.seed);fresh({});$('vd').close()}}
+  if(room.on&&seen!==room.seed){seen=room.seed;potes.clear();if(me&&!me.out){playing=true;seq=rng(room.seed);fresh({});$('vd').close()}}
   if(playing&&me?.out&&!over){over=true;tools();show('Você ficou fora','Seu jogo ficou parado tempo demais.')}
   if(!room.on&&room.win&&ended!==room.seed){ended=room.seed;if(playing){playing=false;over=true;tools();
     if(win===me&&!won)tocar('vitoria',.5);
     show(win===me?'Você venceu!':(win?.n||'O adversário')+' venceu!',(win?.m===F.length-1?'Fez a melancia primeiro.':'Foi quem sobrou no jogo.')+(host?' O anfitrião pode pedir revanche.':''),host?'':'Revanche',()=>{launch();if(!room.on)$('vd').showModal()})}}
-  const rv=room.players.filter(p=>p!==me);
-  [...$('riv').children].forEach((el,i)=>{const p=rv[i];el.hidden=!p;if(!p)return;
-    el.classList.toggle('fora',p.out);el.querySelector('b').textContent=p.n;el.querySelector('span').textContent=p.out?'Fora':F[p.m].n;
-    const c=el.querySelector('canvas').getContext('2d');c.setTransform(1/9,0,0,1/9,0,0);c.clearRect(0,0,W,H);jar(c);
-    for(const[x,y,a,l]of p.b)stamp(c,l,x,y,a,1)});
 }
-for(let i=0;i<MAXP-1;i++){const d=document.createElement('div');d.className='rv';d.innerHTML='<canvas width="80" height="142"></canvas><div><b></b><span></span></div>';$('riv').append(d)}
+for(let i=0;i<MAXP-1;i++){const c=document.createElement('canvas');c.className='rv';c.hidden=true;c.setAttribute('role','img');$('riv').append(c)}
 
 function quit(msg){
   if(!peer)return;
-  const p=peer,stop=over||playing;peer=host=room=null;playing=false;guests.clear();seen=ended=0;p.destroy();
+  const p=peer,stop=over||playing;peer=host=room=null;playing=false;guests.clear();potes.clear();seen=ended=0;p.destroy();
   $('vcriar').disabled=$('vir').disabled=false;view();say(msg||'');
   if(stop)fresh({});
   if(msg&&!$('vd').open)$('vd').showModal();
@@ -492,6 +530,7 @@ function join(){
     const c=host=p.connect(PRE+code,{reliable:true});
     c.on('open',()=>c.send({n:myName()}));
     c.on('data',d=>{if(p!==peer)return;if(d?.full)return quit('Sala cheia.');
+      if(d?.q){if(room&&d.seed===room.seed)guarda(String(d.de),cleanFrame(d.q));return}
       const first=!room;room={seed:int(d?.seed,0,2147483646),on:!!d?.on,win:String(d?.win||''),players:Array.isArray(d?.players)?d.players.slice(0,MAXP).map(cleanPlayer):[]};
       if(first)say(room.on?'Partida em andamento: você entra na próxima.':'Esperando o anfitrião começar.');view()});
     c.on('close',()=>{if(p===peer)quit('A sala foi fechada.')});

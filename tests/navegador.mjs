@@ -31,7 +31,7 @@ export async function abrir(paginas){
     const js=async x=>{const r=await s('Runtime.evaluate',{expression:x,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description);return r.result.value};
     const ate=async(x,ms=20000)=>{for(const fim=Date.now()+ms;Date.now()<fim;await espera(100))if(await js(x).catch(()=>false))return;throw Error('tempo esgotado: '+x)};
     await ate('!!window.T');
-    return{js,ate,T:x=>js(`T(${JSON.stringify(x)})`),foto:async()=>Buffer.from((await s('Page.captureScreenshot')).data,'base64'),fechar:()=>cdp('Target.closeTarget',{targetId})};
+    return{js,ate,tamanho:(width,height)=>s('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false}),T:x=>js(`T(${JSON.stringify(x)})`),foto:async()=>Buffer.from((await s('Page.captureScreenshot')).data,'base64'),fechar:()=>cdp('Target.closeTarget',{targetId})};
   }
   return{aba,erros,fechar:async()=>{await cdp('Browser.close').catch(()=>{});servidor.close()}};
 }

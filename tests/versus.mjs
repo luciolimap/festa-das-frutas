@@ -31,7 +31,7 @@ try{
   await desliza('vfx',0);assert.equal(await a.T('saidaEfeitos.gain.value'),0);assert.equal(await a.T('saidaMusica.gain.value'),1);
   assert.equal(await a.js(`localStorage.getItem('festa-volume')`),'{"vmu":100,"vfx":0}');
   if(process.env.FOTO)writeFileSync(process.env.FOTO,await a.foto());
-  await clica(a,'pk');await espera(300);assert.ok(await a.T('fruits()[0].position.y')>y);
+  await clica(a,'pk');await a.ate(`T('fruits()[0].position.y')>${y}`,5000);
   await clica(a,'pz');await clica(a,'rs');await espera(100);assert.equal(await a.T('fruits().length'),0);assert.equal(await a.T('paused'),false);
   passo('pausa: jogo para, cada slide mexe só no seu volume, continuar e recomeçar funcionam');
 
@@ -62,7 +62,21 @@ try{
   assert.equal(await a.T('S.cur+","+S.next'),await b.T('S.cur+","+S.next'));
   for(let i=0;i<4;i++){for(const x of[a,b])await x.T('cool=0;aim=90+'+i*170+';drop()');assert.equal(await a.T('S.next'),await b.T('S.next'))}
   passo('mesma sequência de frutas');
-  await a.ate(`T('room').players[1].b.length>0`);await b.ate(`T('room').players[0].b.length>0`);
+  for(const x of[a,b])await x.ate(`T('visto(rivais[0].id,performance.now())?.b.length')>0`);
+  const caixas=()=>a.js(`['cv','riv'].map(i=>{const e=document.getElementById(i),r=(i==='riv'?e.children[0]:e).getBoundingClientRect();return{x:r.x,d:r.right,y:r.y,b:r.bottom,w:r.width,h:r.height}})`);
+  for(const[w,h]of[[1366,650],[390,760],[1920,950]]){await a.tamanho(w,h);await espera(300);const[eu,ele]=await caixas();ele.w=Math.min(ele.w,ele.h*9/16);const rot=w+'x'+h+' '+JSON.stringify([eu,ele]);
+    if(process.env.FOTO)writeFileSync(process.env.FOTO.replace('.png','-'+w+'.png'),await a.foto());
+    assert.ok(ele.x>=eu.d&&ele.d<=w+1,rot);assert.ok(Math.abs((eu.y+eu.b)/2-(ele.y+ele.b)/2)<4,rot);
+    if(w>h)assert.ok(Math.abs(eu.w-ele.w)<4&&Math.abs(eu.h-ele.h)<4&&ele.x-eu.d<40,rot);else assert.ok(ele.w>=w*.28,rot)}
+  await a.tamanho(420,900);
+  passo('potes lado a lado no computador e no celular');
+
+  const solta=await a.T('cool=0;aim=360;drop();fruits().at(-1).id');
+  const quadros=await b.js(`new Promise(ok=>{const v=[],t0=performance.now();(function q(){const f=T('visto(rivais[0].id,performance.now())')?.b.find(f=>f[4]===${solta});if(f)v.push(f[1]);performance.now()-t0<900?requestAnimationFrame(q):ok(v)})()})`);
+  const ys=[...new Set(quadros)],salto=Math.max(...ys.slice(1).map((y,i)=>Math.abs(y-ys[i])));
+  console.log('   posições na queda:',ys.length,'maior salto:',Math.round(salto),'px');
+  assert.ok(ys.length>=15&&salto<130,JSON.stringify(ys));
+  passo('queda do amigo aparece contínua');
   await clica(a,'pz');assert.equal(await a.T('paused'),false);assert.equal(await a.js(`document.getElementById('rs').hidden`),true);await clica(a,'pk');
   passo('um vê o pote do outro');
 
@@ -88,6 +102,14 @@ try{
   const d=await nav.aba('/#sala='+cod);await clica(d,'vir');await a.ate(`T('room').players.length===3`);
   await clica(a,'again');for(const x of[c,d])await x.ate(`T('playing')`);
   const e=await nav.aba('/#sala='+cod);await clica(e,'vir');await e.ate(`T('room')?.players.length===4`);
+  for(const[w,h]of[[390,760],[768,1024],[360,560],[1366,650]]){await a.tamanho(w,h);await espera(300);
+    for(const r of await a.js(`[...document.getElementById('riv').children].map(c=>{const r=c.getBoundingClientRect();return{y:r.y,b:r.bottom,certo:Math.min(r.width,r.height*9/16),px:c.width}})`))
+      assert.ok(r.y>=-1&&r.b<=h+1&&Math.abs(r.px-r.certo)<2,w+'x'+h+' '+JSON.stringify(r))}
+  await a.tamanho(390,760);await espera(300);
+  const letras=await a.T(`(()=>{const el=$('riv').children[0],g=el.getContext('2d'),v=[];g.fillText=()=>v.push(parseFloat(g.font.match(/([\\d.]+)px/)[1])*el.width/W/Math.min(devicePixelRatio,2));renderRival(el,rivais[0],performance.now());delete g.fillText;return v})()`);
+  assert.ok(letras.length===2&&letras[0]>=12.9&&letras[1]>=10.9,'letras '+letras);
+  await a.tamanho(420,900);
+  passo('quatro potes inteiros e nítidos em qualquer tela');
   assert.equal(await e.T('playing'),false);await e.T('melons=0');await melancia(e);await e.ate(`T('melons')===1`);await espera(1200);
   assert.equal(await e.T('melons'),1);assert.equal(await e.T('won'),false);
   passo('quem entra no meio joga solo até a próxima');
