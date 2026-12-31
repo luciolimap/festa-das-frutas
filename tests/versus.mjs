@@ -5,7 +5,7 @@ import {abrir,espera} from './navegador.mjs';
 const nav=await abrir({'/':readFileSync(new URL('../index.html',import.meta.url),'utf8')});
 const clica=(a,id)=>a.js(`document.getElementById('${id}').click()`);
 const texto=(a,id)=>a.js(`document.getElementById('${id}').textContent`);
-const melancia=a=>a.T(`mkFruit(130,530,F.length-2);mkFruit(270,530,F.length-2);0`);
+const melancia=a=>a.T(`mkFruit(200,1000,F.length-2);mkFruit(520,1000,F.length-2);0`);
 const passo=n=>console.log('ok',n);
 let falhou=false;
 try{
@@ -14,6 +14,10 @@ try{
     return[[0,0,n,1],[0,n-1,n,1],[0,0,1,n],[n-1,0,1,n]].some(r=>g.getImageData(...r).data.some(v=>v))?[f.n]:[]})`);
   assert.deepEqual(cortadas,[]);
   passo('nenhuma fruta cortada na borda da figura');
+
+  // posições medidas no Fruity Fiesta: maçã solta em y=150 a 30 px por passo
+  assert.deepEqual(await a.T(`fresh({});paused=true;(()=>{const f=mkFruit(360,150,5),v=[];Body.setVelocity(f,{x:0,y:30});for(let i=0;i<=35;i++){if(i%5===0)v.push(Math.round(f.position.y));Engine.update(engine,1000/60)}fresh({});return v})()`),[150,300,449,597,746,893,1041,1100]);
+  passo('queda igual à do jogo de referência');
 
   await a.T('melons=0');await melancia(a);
   await a.ate(`T('melons')===1`);assert.equal(await a.T('over'),false);
@@ -36,7 +40,7 @@ try{
   const seq=x=>x.js(`(()=>{const s=T('rng')(T('room.seed'));return Array.from({length:20},()=>Math.floor(s()*5)).join()})()`);
   assert.equal(await seq(a),await seq(b));
   assert.equal(await a.T('S.cur+","+S.next'),await b.T('S.cur+","+S.next'));
-  for(let i=0;i<4;i++){for(const x of[a,b])await x.T('cool=0;aim=60+'+i*80+';drop()');assert.equal(await a.T('S.next'),await b.T('S.next'))}
+  for(let i=0;i<4;i++){for(const x of[a,b])await x.T('cool=0;aim=90+'+i*170+';drop()');assert.equal(await a.T('S.next'),await b.T('S.next'))}
   passo('mesma sequência de frutas');
   await a.ate(`T('room').players[1].b.length>0`);await b.ate(`T('room').players[0].b.length>0`);
   if(process.env.FOTO)writeFileSync(process.env.FOTO,await b.foto());
@@ -48,7 +52,7 @@ try{
 
   await clica(a,'again');await b.ate(`T('room').on&&!T('over')`);
   assert.equal(await a.T('over'),false);
-  await a.T(`dangerT=99;mkFruit(200,40,10).isStatic=false;safeUntil=0;for(const f of fruits()){f.born=-1e9;f.win=0};Body.setStatic(fruits().at(-1),true)`);
+  await a.T(`mkFruit(300,120,4);mkFruit(330,120,5);0`);
   await b.ate(`T('ended')===T('room.seed')`);
   assert.equal(await texto(b,'ot'),'Você venceu!');assert.equal(await texto(a,'ot'),'<b>Bia venceu!');
   passo('revanche e eliminação por transbordo');
