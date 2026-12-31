@@ -1,0 +1,83 @@
+// node tests/versus.mjs — duas janelas de verdade, ligadas pelo servidor público do PeerJS (precisa de internet)
+import assert from 'node:assert/strict';
+import {readFileSync,writeFileSync} from 'node:fs';
+import {abrir,espera} from './navegador.mjs';
+const nav=await abrir({'/':readFileSync(new URL('../index.html',import.meta.url),'utf8')});
+const clica=(a,id)=>a.js(`document.getElementById('${id}').click()`);
+const texto=(a,id)=>a.js(`document.getElementById('${id}').textContent`);
+const melancia=a=>a.T(`mkFruit(180,560,9);mkFruit(230,560,9);0`);
+const passo=n=>console.log('ok',n);
+let falhou=false;
+try{
+  const a=await nav.aba('/');
+  await a.T('melons=0');await melancia(a);
+  await a.ate(`T('melons')===1`);assert.equal(await a.T('over'),false);
+  passo('solo: melancia vira ponto e o jogo segue');
+
+  await a.js(`document.getElementById('wrap').style.cssText='flex:none;height:0'`);await espera(300);await a.js(`document.getElementById('wrap').style.cssText=''`);
+  const t0=await a.T('last');await espera(300);assert.ok(await a.T('last')>t0);
+  passo('tela espremida até zero não trava o jogo');
+
+  await clica(a,'vs');await a.js(`document.getElementById('vn').value='Ana'`);await clica(a,'vcriar');
+  await a.ate(`!!T('room')`);const cod=await texto(a,'vsala');
+  assert.equal(await a.js(`document.getElementById('vgo').disabled`),true);
+  const b=await nav.aba('/#sala='+cod);
+  await b.js(`document.getElementById('vn').value='<b>Bia'`);await clica(b,'vir');
+  await b.ate(`T('room')?.players.length===2`);await a.ate(`T('room').players.length===2`);
+  assert.match(await texto(a,'vl'),/<b>Bia/);
+  passo('sala criada e convite aceito');
+
+  await clica(a,'vgo');await b.ate(`T('room').on`);
+  const seq=x=>x.js(`(()=>{const s=T('rng')(T('room.seed'));return Array.from({length:20},()=>Math.floor(s()*5)).join()})()`);
+  assert.equal(await seq(a),await seq(b));
+  assert.equal(await a.T('S.cur+","+S.next'),await b.T('S.cur+","+S.next'));
+  for(let i=0;i<4;i++){for(const x of[a,b])await x.T('cool=0;aim=60+'+i*80+';drop()');assert.equal(await a.T('S.next'),await b.T('S.next'))}
+  passo('mesma sequência de frutas');
+  await a.ate(`T('room').players[1].b.length>0`);await b.ate(`T('room').players[0].b.length>0`);
+  if(process.env.FOTO)writeFileSync(process.env.FOTO,await b.foto());
+  passo('um vê o pote do outro');
+
+  await melancia(b);await a.ate(`T('ended')>0`);await b.ate(`T('ended')>0`);
+  assert.equal(await texto(b,'ot'),'Você venceu!');assert.equal(await texto(a,'ot'),'<b>Bia venceu!');
+  passo('convidado vence pela melancia');
+
+  await clica(a,'again');await b.ate(`T('room').on&&!T('over')`);
+  assert.equal(await a.T('over'),false);
+  await a.T(`dangerT=99;mkFruit(200,40,10).isStatic=false;safeUntil=0;for(const f of fruits()){f.born=-1e9;f.win=0};Body.setStatic(fruits().at(-1),true)`);
+  await b.ate(`T('ended')===T('room.seed')`);
+  assert.equal(await texto(b,'ot'),'Você venceu!');assert.equal(await texto(a,'ot'),'<b>Bia venceu!');
+  passo('revanche e eliminação por transbordo');
+
+  await clica(a,'again');await b.ate(`T('room').on&&!T('over')`);await b.fechar();
+  await a.ate(`T('ended')===T('room.seed')`,30000);assert.equal(await texto(a,'ot'),'Você venceu!');
+  passo('adversário saiu no meio');
+
+  const c=await nav.aba('/#sala='+cod);await clica(c,'vir');await c.ate(`T('room')?.players.length===2`);
+  assert.equal(await c.T('over'),false);await espera(500);assert.equal(await c.js(`document.getElementById('ov').classList.contains('on')`),false);
+  passo('quem entra entre partidas não vê o fim da anterior');
+
+  const d=await nav.aba('/#sala='+cod);await clica(d,'vir');await a.ate(`T('room').players.length===3`);
+  await clica(a,'again');for(const x of[c,d])await x.ate(`T('playing')`);
+  const e=await nav.aba('/#sala='+cod);await clica(e,'vir');await e.ate(`T('room')?.players.length===4`);
+  assert.equal(await e.T('playing'),false);await e.T('melons=0');await melancia(e);await e.ate(`T('melons')===1`);await espera(1200);
+  assert.equal(await e.T('melons'),1);assert.equal(await e.T('won'),false);assert.equal(await e.js(`document.getElementById('rs').disabled`),false);
+  passo('quem entra no meio joga solo até a próxima');
+  const f=await nav.aba('/#sala='+cod);await clica(f,'vir');await f.ate(`document.getElementById('vm').textContent==='Sala cheia.'`);await f.fechar();
+  passo('quinto jogador recebe sala cheia');
+  await d.T('over=true;report()');await a.ate(`T('room').players[2].out`);assert.equal(await a.T('room.on'),true);
+  await melancia(c);await d.ate(`T('ended')===T('room.seed')`);await a.ate(`T('ended')===T('room.seed')`);
+  assert.equal(await texto(c,'ot'),'Você venceu!');assert.match(await texto(d,'ot'),/ venceu!$/);assert.equal(await e.T('over'),false);
+  passo('três jogando: um eliminado não encerra, melancia encerra');
+
+  await a.T('idle=3000');await clica(a,'again');for(const x of[c,d,e])await x.ate(`T('playing')`);
+  await d.T('sent=1e15');await d.ate(`T('over')`);assert.equal(await a.T('room.on'),true);assert.equal(await c.T('over'),false);
+  passo('quem some fica fora, os outros continuam');
+  await a.T(`peer.emit('error',{type:'peer-unavailable'})`);assert.equal(await a.T('!!room'),true);
+  passo('convidado que desiste não derruba a sala');
+
+  await a.T('quit()');await c.ate(`!T('room')`);assert.equal(await texto(c,'vm'),'A sala foi fechada.');
+  assert.equal(await a.T('over'),false);
+  passo('anfitrião fecha a sala e todos voltam ao solo');
+  assert.deepEqual(nav.erros,[]);console.log('tudo certo');
+}catch(e){falhou=true;console.error(e,nav.erros)}
+await nav.fechar();process.exit(falhou?1:0);

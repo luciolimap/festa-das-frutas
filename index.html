@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Festa das Frutas</title>
+<meta name="robots" content="noindex">
 <meta name="claude:search" content="Jogo casual de soltar e juntar frutas dentro de um pote, com física real: as frutas rolam, giram, têm atrito e o peso das maiores empurra as de baixo. Duas frutas iguais se fundem numa maior, da cereja até a melancia, com formatos realistas (morango, pera, limão, abacaxi). Visual alegre em amarelo. Parecido com o Suika Game / jogo da melancia.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap" rel="stylesheet">
@@ -58,6 +59,45 @@ h1{font-size:24px;line-height:1.05;margin:0;flex:1;font-weight:800}
 </div>
 
 <style>
+#riv{width:100%;max-width:480px;display:flex;gap:8px;padding:0 14px 8px}
+#riv[hidden],.rv[hidden]{display:none}
+.rv{flex:1;display:flex;align-items:center;gap:8px;background:var(--card);border-radius:14px;padding:4px 8px;line-height:1.15;font-size:13px}
+.rv canvas{width:40px;height:64px;flex:none;background:var(--jar);border-radius:0 0 6px 6px}
+.rv b{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rv.fora{opacity:.45}
+#vd{border:0;border-radius:22px;background:var(--card);color:var(--ink);width:min(360px,92vw);padding:18px}
+#vd::backdrop{background:rgba(0,0,0,.5)}
+#vd h2{margin:0 0 8px;font-size:26px;line-height:1.1}
+#vd label{display:block;font-size:14px;margin-top:8px}
+#vd input{font:inherit;width:100%;min-height:44px;border-radius:12px;border:2px solid var(--acc);background:var(--jar);color:var(--ink);padding:0 12px}
+#vd button{width:100%;margin-top:10px}
+#vd button:disabled{opacity:.5;cursor:default}
+#vcod{text-transform:uppercase}
+#vsala{font-size:34px;letter-spacing:.15em}
+#vl{margin:6px 0;padding-left:22px;overflow-wrap:anywhere}
+#vm{margin:10px 0 0;min-height:1.4em;font-size:14px}
+</style>
+<div id="riv" hidden></div>
+<dialog id="vd" aria-labelledby="vt">
+  <h2 id="vt">Versus</h2>
+  <form id="ventrar">
+    <label>Seu nome<input id="vn" maxlength="12" autocomplete="nickname"></label>
+    <button type="button" class="pri" id="vcriar">Criar sala</button>
+    <label>Código do amigo<input id="vcod" maxlength="5" autocomplete="off" autocapitalize="characters"></label>
+    <button class="sec" id="vir">Entrar na sala</button>
+  </form>
+  <div id="vlob" hidden>
+    <b id="vsala"></b>
+    <ol id="vl"></ol>
+    <button class="pri" id="vgo">Começar</button>
+    <button class="sec" id="vlink">Copiar convite</button>
+    <button class="sec" id="vsair">Sair da sala</button>
+  </div>
+  <p id="vm" role="status"></p>
+  <button class="sec" id="vx">Fechar</button>
+</dialog>
+
+<style>
 main{flex:1;width:100%;max-width:480px;padding:0 14px;display:flex;flex-direction:column;min-height:0}
 #wrap{position:relative;flex:1;min-height:0;display:flex;justify-content:center}
 #cv{display:block;touch-action:none;border-radius:0 0 26px 26px;background:var(--jar);box-shadow:0 0 0 6px light-dark(#e0a800,#8a6a00) inset;height:100%;max-width:100%}
@@ -67,6 +107,7 @@ main{flex:1;width:100%;max-width:480px;padding:0 14px;display:flex;flex-directio
 #ov p{margin:0;font-size:18px}
 .pri{background:var(--acc);color:#fff}
 .sec{background:var(--card);color:var(--ink)}
+#rs:disabled{opacity:.4;cursor:default}
 footer{width:100%;max-width:480px;padding:8px 14px 12px;display:flex;align-items:center;gap:8px}
 #ev{flex:1;height:36px}
 #fc[aria-pressed=false]{opacity:.55}
@@ -79,6 +120,7 @@ footer{width:100%;max-width:480px;padding:8px 14px 12px;display:flex;align-items
 </main>
 <footer>
   <canvas id="ev" aria-label="Ordem de evolução: cereja, morango, uva, limão, laranja, maçã, pera, pêssego, abacaxi, melão, melancia"></canvas>
+  <button class="pri" id="vs">Versus</button>
   <button class="sec" id="fc" aria-pressed="true" aria-label="Mostrar carinhas">☺</button>
   <button class="sec" id="rs" aria-label="Reiniciar">↻</button>
 </footer>
@@ -182,17 +224,31 @@ function face(c,l,r){if(r<10)return;const y=l===6?r*.25:l===1?-r*.05:r*.05,e=r*.
   c.strokeStyle='#1f1300';c.lineWidth=Math.max(1.2,r*.05);c.lineCap='round';c.beginPath();c.arc(0,y+r*.12,r*.15,.25,Math.PI-.25);c.stroke()}
 function draw(c,l,x,y,a,s){const u=UNIT[l],r=F[l].r*(s||1);c.save();c.translate(x,y);c.rotate(a);c.translate(-u.cx*r,-u.cy*r);body(c,l,r);if(faces)face(c,l,r);c.restore()}
 
+// a fruta é cara de desenhar (gradientes, recorte, textura): desenha uma vez por tamanho de tela e carimba
+let sprites=[];
+const REACH=F.map((_,l)=>l===0?2.8:l===8?2.2:1.5);
+function stamp(c,l,x,y,a,s){
+  const e=REACH[l]*F[l].r;let i=sprites[l];
+  if(!i){i=sprites[l]=document.createElement('canvas');i.width=i.height=Math.ceil(e*2*scale);const g=i.getContext('2d');g.scale(i.width/(e*2),i.width/(e*2));draw(g,l,e,e,0)}
+  c.save();c.translate(x,y);c.rotate(a);c.scale(s,s);c.drawImage(i,-e,-e,e*2,e*2);c.restore();
+}
+
 // ---------- física ----------
 const cv=$('cv'),ctx=cv.getContext('2d'),nx=$('nx').getContext('2d'),evc=$('ev'),ex=evc.getContext('2d');
 let engine,S,parts,pops,aim=W/2,cool=0,dangerT=0,over=false,last=0,acc=0,best=0,scale=1,faces=true,queue=[];
 try{best=+localStorage.getItem('festa-best')||0;faces=localStorage.getItem('festa-faces')!=='0'}catch(e){}
 $('fc').setAttribute('aria-pressed',faces);
-const rnd=()=>Math.floor(Math.random()*5);
+// estar na sala não é estar na partida: quem entrou no meio ou espera a próxima joga solo
+let room=null,playing=false,seq=Math.random,won=false;
+const rnd=()=>Math.floor((playing?seq():Math.random())*5);
+function addMelon(){melons++;try{localStorage.setItem('festa-melancias',melons)}catch(e){}}
+function show(t,p,b,f=()=>fresh({})){$('again').onclick=f;$('ot').textContent=t;$('op').textContent=p;$('again').hidden=!b;$('again').textContent=b||'';$('ov').classList.add('on')}
 const fruits=()=>Composite.allBodies(engine.world).filter(b=>b.lvl!=null);
 
 function mkFruit(x,y,l,ang){
   const r=F[l].r,u=UNIT[l];
-  const v=u.p.map(([px,py])=>({x:(px-u.cx)*r,y:(py-u.cy)*r}));
+  // metade dos pontos do contorno: a colisão custa bem menos e a diferença não aparece
+  const v=u.p.filter((_,i)=>i%2===0).map(([px,py])=>({x:(px-u.cx)*r,y:(py-u.cy)*r}));
   const b=Bodies.fromVertices(x,y,[v],{friction:.35,frictionStatic:.6,frictionAir:.004,restitution:.12,density:.001,slop:.03});
   b.lvl=l;b.born=performance.now();
   if(ang)Body.setAngle(b,ang);
@@ -204,12 +260,11 @@ function fresh(d){
   const o={isStatic:true,friction:.5};
   Composite.add(engine.world,[Bodies.rectangle(W/2,H-6+40,W+200,80,o),Bodies.rectangle(6-40,H/2,80,H*3,o),Bodies.rectangle(W-6+40,H/2,80,H*3,o)]);
   Events.on(engine,'collisionStart',col);Events.on(engine,'collisionActive',col);
-  S={score:d.score||0,cur:d.cur??rnd(),next:d.next??rnd()};
+  won=false;S={max:0,score:d.score||0,cur:d.cur??rnd(),next:d.next??rnd()};
   ch={b:d.ch?.b??1,s:d.ch?.s??1};shakeT=0;safeUntil=0;
   (d.bodies||[]).forEach(b=>{const f=mkFruit(b.x,b.y,b.l,b.a);f.born=-1e9});
   parts=[];pops=[];queue=[];cool=0;dangerT=0;over=!!d.over;
-  $('ot').textContent='Fim de festa!';
-  $('ov').classList.toggle('on',over);if(over)$('op').textContent=S.score+' pontos';
+  $('ov').classList.remove('on');if(over)show('Fim de festa!',S.score+' pontos','Jogar de novo');
   hud();
 }
 function col(e){for(const p of e.pairs){const a=p.bodyA.parent,b=p.bodyB.parent;if(a.lvl!=null&&a.lvl===b.lvl)queue.push([a,b])}}
@@ -222,7 +277,7 @@ function merges(){
       if(l+1===F.length-1){n.win=performance.now();n.born=n.win}
       // nasce menor e cresce: o crescimento abre espaço empurrando os vizinhos
       const s0=Math.max(.5,F[l].r/F[l+1].r);Body.scale(n,s0,s0);n.gs=s0;
-      Body.setVelocity(n,{x:(a.velocity.x+b.velocity.x)/2,y:(a.velocity.y+b.velocity.y)/2-1});pts=F[l+1].p;
+      Body.setVelocity(n,{x:(a.velocity.x+b.velocity.x)/2,y:(a.velocity.y+b.velocity.y)/2-1});pts=F[l+1].p;S.max=Math.max(S.max,l+1);
       // empurrão imediato nas frutas encostadas, proporcional à sobreposição e ao peso
       const R=F[l+1].r;
       for(const o of fruits()){if(o===n||gone.has(o))continue;const dx=o.position.x-x,dy=o.position.y-y,d=Math.hypot(dx,dy)||1,reach=R+F[o.lvl].r;
@@ -234,14 +289,15 @@ function merges(){
     try{navigator.vibrate&&navigator.vibrate(12)}catch(_){}
   }
   if(queue.length)hud();queue=[];
+  // a partida para na hora, antes do harvest: a melancia da vitória é contada aqui
+  if(playing&&!won&&S.max===F.length-1){won=true;addMelon();hud();report()}
 }
 function grow(){for(const b of fruits())if(b.gs&&b.gs<1){const s=Math.min(1,b.gs+1/120/.18);Body.scale(b,s/b.gs,s/b.gs);b.gs=s;if(s>=1)b.gs=0}}
 function burst(x,y,col,n,sp){for(let k=0;k<n;k++){const an=Math.random()*7,v=sp*(.4+Math.random());parts.push({x,y,vx:C(an)*v,vy:Sn(an)*v-80,t:0,c:col})}}
 // melancia pronta: some, vira ponto no contador permanente e dá ajudas
-function harvest(){const now=performance.now();
+function harvest(){if(won)return;const now=performance.now();
   for(const b of fruits())if(b.win&&now-b.win>900){const{x,y}=b.position;Composite.remove(engine.world,b);
-    melons++;try{localStorage.setItem('festa-melancias',melons)}catch(e){}
-    ch.b++;ch.s++;S.score+=100;
+    addMelon();ch.b++;ch.s++;S.score+=100;
     burst(x,y,'#3f8f3a',22,320);burst(x,y,'#e8202f',18,260);
     pops.push({x,y,t:0,s:'Melancia! +100',big:1});hud()}}
 function broom(){
@@ -256,7 +312,7 @@ function shake(){
   for(const b of fs){const k=F.length-b.lvl;Body.setVelocity(b,{x:(Math.random()*2-1)*3,y:-(2.5+k*1.05)});Body.setAngularVelocity(b,(Math.random()*2-1)*.25)}
   ch.s--;shakeT=.7;safeUntil=performance.now()+3500;dangerT=0;hud();
 }
-function tools(){$('bbn').textContent=ch.b;$('bshn').textContent=ch.s;$('bb').disabled=over||ch.b<1;$('bsh').disabled=over||ch.s<1;$('wmn').textContent=melons}
+function tools(){$('bbn').textContent=ch.b;$('bshn').textContent=ch.s;$('bb').disabled=over||ch.b<1;$('bsh').disabled=over||ch.s<1;$('rs').disabled=playing;$('wmn').textContent=melons}
 function hud(){tools();$('sc').textContent=S.score;if(S.score>best){best=S.score;try{localStorage.setItem('festa-best',best)}catch(e){}}$('bs').textContent=best;drawNext()}
 function spawnX(){const l=S.cur,u=UNIT[l],half=Math.max(...u.p.map(q=>Math.abs(q[0]-u.cx)))*F[l].r;return Math.max(half+7,Math.min(W-half-7,aim))}
 function spawnY(){return LINE-UNIT[S.cur].hy*F[S.cur].r-8}
@@ -265,7 +321,8 @@ function drop(){if(over||cool>0)return;const b=mkFruit(spawnX(),spawnY(),S.cur);
 // ---------- tela ----------
 function fit(){
   const wr=$('wrap').getBoundingClientRect();let h=wr.height,w=h*W/H;if(w>wr.width){w=wr.width;h=w*H/W}
-  const dpr=Math.min(devicePixelRatio||1,2);cv.style.width=w+'px';cv.style.height=h+'px';cv.width=w*dpr;cv.height=h*dpr;scale=w/W*dpr;
+  if(!(w>0&&h>0))return;
+  const dpr=Math.min(devicePixelRatio||1,2);cv.style.width=w+'px';cv.style.height=h+'px';cv.width=w*dpr;cv.height=h*dpr;scale=w/W*dpr;sprites=[];
   evc.width=evc.clientWidth*dpr;evc.height=36*dpr;drawEvo();
 }
 function drawNext(){nx.clearRect(0,0,88,88);const l=S.next,s=Math.min(1.3,28/F[l].r/Math.max(1.1,UNIT[l].hy+.3));draw(nx,l,44,50,0,s)}
@@ -277,8 +334,8 @@ function render(){
   c.strokeStyle=dangerT>0?'rgba(239,68,68,'+(.5+.5*Sn(performance.now()/90))+')':'rgba(180,120,0,.45)';
   c.setLineDash([10,8]);c.lineWidth=3;c.beginPath();c.moveTo(8,LINE);c.lineTo(W-8,LINE);c.stroke();c.setLineDash([]);
   if(!over){const x=spawnX(),y=spawnY();c.strokeStyle='rgba(52,131,250,.35)';c.lineWidth=2;c.setLineDash([4,6]);c.beginPath();c.moveTo(x,LINE);c.lineTo(x,H-6);c.stroke();c.setLineDash([]);
-    c.globalAlpha=cool>0?.45:1;draw(c,S.cur,x,y,0);c.globalAlpha=1}
-  for(const b of fruits())draw(c,b.lvl,b.position.x,b.position.y,b.angle,b.gs||1);
+    c.globalAlpha=cool>0?.45:1;stamp(c,S.cur,x,y,0,1);c.globalAlpha=1}
+  for(const b of fruits())stamp(c,b.lvl,b.position.x,b.position.y,b.angle,b.gs||1);
   for(const p of parts){c.globalAlpha=Math.max(0,1-p.t*2);c.fillStyle=p.c;c.beginPath();c.arc(p.x,p.y,4,0,7);c.fill()}
   c.globalAlpha=1;c.textAlign='center';c.font='800 24px "Baloo 2",sans-serif';
   for(const p of pops){c.globalAlpha=Math.max(0,1-p.t);c.font=p.big?'800 34px "Baloo 2",sans-serif':'800 24px "Baloo 2",sans-serif';const px=Math.max(110,Math.min(W-110,p.x));c.fillStyle=p.big?'#ffe600':'#fff';c.strokeStyle='#7c2d12';c.lineWidth=p.big?6:4;c.strokeText(p.s,p.big?px:p.x,p.y-p.t*50);c.fillText(p.s,p.big?px:p.x,p.y-p.t*50)}
@@ -293,11 +350,14 @@ function loop(t){
     const now=performance.now();
     const high=now>safeUntil&&fruits().some(b=>!b.win&&now-b.born>1500&&b.bounds.min.y<LINE&&b.speed<1.5);
     dangerT=high?dangerT+dt:0;
-    if(dangerT>2.2){over=true;tools();$('op').textContent=S.score+' pontos'+(S.score>=best&&S.score>0?' — novo recorde!':'');$('ov').classList.add('on')}
+    if(!over&&dangerT>2.2){over=true;tools();if(playing){show('Transbordou!','Você está fora. Esperando o fim da partida.');report()}
+      else show('Fim de festa!',S.score+' pontos'+(S.score>=best&&S.score>0?' — novo recorde!':''),'Jogar de novo')}
   }
   for(const p of parts){p.t+=dt;p.vy+=900*dt;p.x+=p.vx*dt;p.y+=p.vy*dt}
   parts=parts.filter(p=>p.t<.5);for(const p of pops)p.t+=dt;pops=pops.filter(p=>p.t<1);
-  render();requestAnimationFrame(loop);
+  render();
+  if(playing&&t-sent>200){sent=t;report()}
+  requestAnimationFrame(loop);
 }
 
 // ---------- controles ----------
@@ -307,13 +367,120 @@ cv.addEventListener('pointerdown',e=>{down=true;aim=toX(e);try{cv.setPointerCapt
 cv.addEventListener('pointermove',e=>{aim=toX(e)});
 cv.addEventListener('pointerup',e=>{if(down){aim=toX(e);drop()}down=false});
 cv.addEventListener('pointercancel',()=>{down=false});
-addEventListener('keydown',e=>{if(e.key==='ArrowLeft')aim-=16;else if(e.key==='ArrowRight')aim+=16;else if(e.key===' '||e.key==='Enter'){e.preventDefault();drop()}aim=Math.max(0,Math.min(W,aim))});
-$('again').onclick=$('rs').onclick=()=>fresh({});
+addEventListener('keydown',e=>{if($('vd').open||e.target.closest?.('#vs,#again'))return;if(e.key==='ArrowLeft')aim-=16;else if(e.key==='ArrowRight')aim+=16;else if(e.key===' '||e.key==='Enter'){e.preventDefault();drop()}aim=Math.max(0,Math.min(W,aim))});
+$('rs').onclick=()=>fresh({});
 $('bb').onclick=broom;$('bsh').onclick=shake;
 function swap(){if(over)return;[S.cur,S.next]=[S.next,S.cur];hud();const b=$('sw');b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop')}
-$('sw').onclick=swap;addEventListener('keydown',e=>{if(e.key==='s'||e.key==='S')swap()});
-$('fc').onclick=()=>{faces=!faces;$('fc').setAttribute('aria-pressed',faces);try{localStorage.setItem('festa-faces',faces?'1':'0')}catch(e){}drawNext();drawEvo();const w=$('wmc').getContext('2d');w.clearRect(0,0,80,80);draw(w,10,40,42,0,.42)};
+$('sw').onclick=swap;addEventListener('keydown',e=>{if(!$('vd').open&&(e.key==='s'||e.key==='S'))swap()});
+$('fc').onclick=()=>{faces=!faces;sprites=[];$('fc').setAttribute('aria-pressed',faces);try{localStorage.setItem('festa-faces',faces?'1':'0')}catch(e){}drawNext();drawEvo();const w=$('wmc').getContext('2d');w.clearRect(0,0,80,80);draw(w,10,40,42,0,.42)};
 new ResizeObserver(fit).observe($('wrap'));
+
+// ---------- versus ----------
+// O anfitrião guarda a sala e a reenvia inteira; cada convidado só manda o próprio pote.
+// ponytail: vence quem o anfitrião souber primeiro (ele leva a latência de vantagem) e ninguém confere trapaça
+const PRE='festa-das-frutas-',MAXP=4,ABC='ABCDEFGHJKLMNPQRSTUVWXYZ';
+let peer=null,myId='',host=null,guests=new Map(),code='',idle=15000,sent=0,seen=0,ended=0;
+const int=(v,a,b)=>Math.max(a,Math.min(b,Math.trunc(+v)||0));
+const cleanBoard=b=>Array.isArray(b)?b.slice(0,150).filter(q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&F[q[3]]):[];
+const cleanPlayer=p=>({id:String(p?.id),n:String(p?.n||'Jogador').slice(0,12),s:int(p?.s,0,1e9),m:int(p?.m,0,10),out:!!p?.out,b:cleanBoard(p?.b)});
+const myName=()=>$('vn').value.trim()||'Jogador';
+const mine=()=>({id:myId,n:myName(),seed:room?.seed,s:S.score,m:S.max,out:over,win:won,b:fruits().map(b=>[Math.round(b.position.x),Math.round(b.position.y),+b.angle.toFixed(2),b.lvl])});
+const say=t=>{$('vm').textContent=t};
+
+function report(){if(host)host.send(mine());else{apply(myId,mine());sync()}}
+function apply(id,d){
+  const p=room.players.find(p=>p.id===id);
+  if(!p||!room.on||p.out||d?.seed!==room.seed)return;
+  const c=cleanPlayer(d);p.t=Date.now();p.s=c.s;p.m=c.m;p.b=c.b;
+  if(d.win)finish(p);else if(d.out){p.out=true;lastOne()}
+}
+function lastOne(){const a=room.players.filter(p=>!p.out);if(room.on&&a.length<2)finish(a[0]||room.players[0])}
+// aba escondida congela o pote: sem isto, trocar de aba evitaria a eliminação
+setInterval(()=>{if(!room?.on||host)return;
+  for(const p of room.players)if(room.on&&!p.out&&Date.now()-p.t>idle){p.out=true;lastOne()}
+  sync()},1000);
+function finish(p){room.on=false;room.win=p.id}
+function sync(){for(const c of guests.values())c.send(room);view()}
+function launch(){
+  if(!room||host||room.on||room.players.length<2)return;
+  room.seed=1+Math.floor(Math.random()*2147483645);room.on=true;room.win='';
+  for(const p of room.players)Object.assign(p,{t:Date.now(),s:0,m:0,out:false,b:[]});
+  sync();
+}
+function view(){
+  $('ventrar').hidden=!!room;$('vlob').hidden=!room;$('riv').hidden=!room||room.players.length<2;
+  if(!room)return;
+  const me=room.players.find(p=>p.id===myId),win=room.players.find(p=>p.id===room.win);
+  $('vsala').textContent=code;
+  $('vl').replaceChildren(...room.players.map(p=>{const li=document.createElement('li');li.textContent=p.n+(p===me?' (você)':'');return li}));
+  $('vgo').hidden=!!host;$('vgo').disabled=room.on||room.players.length<2;
+  if(room.on&&seen!==room.seed){seen=room.seed;if(me&&!me.out){playing=true;seq=rng(room.seed);fresh({});$('vd').close()}}
+  if(playing&&me?.out&&!over){over=true;tools();show('Você ficou fora','Seu jogo ficou parado tempo demais.')}
+  if(!room.on&&room.win&&ended!==room.seed){ended=room.seed;if(playing){playing=false;over=true;tools();
+    show(win===me?'Você venceu!':(win?.n||'O adversário')+' venceu!',(win?.m===F.length-1?'Fez a melancia primeiro.':'Foi quem sobrou no jogo.')+(host?' O anfitrião pode pedir revanche.':''),host?'':'Revanche',()=>{launch();if(!room.on)$('vd').showModal()})}}
+  const rv=room.players.filter(p=>p!==me);
+  [...$('riv').children].forEach((el,i)=>{const p=rv[i];el.hidden=!p;if(!p)return;
+    el.classList.toggle('fora',p.out);el.querySelector('b').textContent=p.n;el.querySelector('span').textContent=p.out?'Fora':F[p.m].n;
+    const c=el.querySelector('canvas').getContext('2d');c.setTransform(.2,0,0,.2,0,0);c.clearRect(0,0,W,H);
+    for(const[x,y,a,l]of p.b)stamp(c,l,x,y,a,1)});
+}
+for(let i=0;i<MAXP-1;i++){const d=document.createElement('div');d.className='rv';d.innerHTML='<canvas width="80" height="128"></canvas><div><b></b><span></span></div>';$('riv').append(d)}
+
+function quit(msg){
+  if(!peer)return;
+  const p=peer,stop=over||playing;peer=host=room=null;playing=false;guests.clear();seen=ended=0;p.destroy();
+  $('vcriar').disabled=$('vir').disabled=false;view();say(msg||'');
+  if(stop)fresh({});
+  if(msg&&!$('vd').open)$('vd').showModal();
+}
+async function connect(id,ready){
+  $('vcriar').disabled=$('vir').disabled=true;say('Conectando…');
+  try{localStorage.setItem('festa-nome',$('vn').value.trim())}catch(e){}
+  try{if(!window.Peer)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js';s.onload=ok;s.onerror=()=>{s.remove();no()};document.head.append(s)})}
+  catch(e){$('vcriar').disabled=$('vir').disabled=false;return say('Sem internet para abrir a sala.')}
+  const p=peer=id?new Peer(id):new Peer();
+  // reconectar ao servidor de salas também dispara 'open': só o primeiro monta a sala
+  p.once('open',()=>{if(p===peer){myId=p.id;ready(p)}});
+  p.on('disconnected',()=>{if(p===peer&&room&&!p.destroyed)setTimeout(()=>{if(p===peer&&p.disconnected&&!p.destroyed)p.reconnect()},2000)});
+  p.on('error',e=>{if(p!==peer)return;
+    // com a sala aberta, 'peer-unavailable' é só um convidado que desistiu no meio da conexão
+    if(!room)quit(e.type==='peer-unavailable'?'Sala não encontrada. Confira o código.':'Não deu para conectar. Tente de novo.')});
+  setTimeout(()=>{if(p===peer&&!room)quit('A conexão demorou demais. Tentem os dois na mesma rede Wi-Fi.')},15000);
+}
+function create(){
+  code=Array.from({length:5},()=>ABC[Math.floor(Math.random()*ABC.length)]).join('');
+  connect(PRE+code,p=>{
+    room={seed:0,on:false,win:'',players:[cleanPlayer({id:p.id,n:myName()})]};
+    p.on('connection',c=>{
+      c.on('data',d=>{if(p!==peer)return;
+        if(guests.has(c.peer)){apply(c.peer,d);if(!room.on)sync();return}
+        if(room.players.length>=MAXP){c.send({full:true});return}
+        guests.set(c.peer,c);room.players.push({...cleanPlayer({n:d?.n}),id:c.peer,out:room.on});sync()});
+      c.on('close',()=>{if(p!==peer||!guests.delete(c.peer))return;room.players=room.players.filter(q=>q.id!==c.peer);lastOne();sync()});
+    });
+    say('Mande o convite e espere os amigos entrarem.');view();
+  });
+}
+function join(){
+  code=$('vcod').value.trim().toUpperCase();if(!/^[A-Z]{5}$/.test(code))return say('O código tem 5 letras.');
+  connect('',p=>{
+    const c=host=p.connect(PRE+code,{reliable:true});
+    c.on('open',()=>c.send({n:myName()}));
+    c.on('data',d=>{if(p!==peer)return;if(d?.full)return quit('Sala cheia.');
+      const first=!room;room={seed:int(d?.seed,0,2147483646),on:!!d?.on,win:String(d?.win||''),players:Array.isArray(d?.players)?d.players.slice(0,MAXP).map(cleanPlayer):[]};
+      if(first)say(room.on?'Partida em andamento: você entra na próxima.':'Esperando o anfitrião começar.');view()});
+    c.on('close',()=>{if(p===peer)quit('A sala foi fechada.')});
+  });
+}
+$('vs').onclick=()=>$('vd').showModal();$('vx').onclick=()=>$('vd').close();
+$('vcriar').onclick=create;$('ventrar').onsubmit=e=>{e.preventDefault();if(!peer)join()};
+$('vgo').onclick=launch;$('vsair').onclick=()=>quit();
+$('vlink').onclick=async()=>{const u=location.protocol==='file:'?code:location.href.split('#')[0]+'#sala='+code;try{await navigator.clipboard.writeText(u);say('Convite copiado.')}catch(e){say(u)}};
+addEventListener('pagehide',()=>quit());
+// ao fechar, o foco volta ao botão Versus e a barra de espaço o abriria de novo em vez de soltar fruta
+$('vd').addEventListener('close',()=>document.activeElement?.blur());
+try{$('vn').value=localStorage.getItem('festa-nome')||''}catch(e){}
+{const m=location.hash.match(/^#sala=([A-Za-z]{5})$/);if(m){$('vcod').value=m[1].toUpperCase();$('vd').showModal()}}
 
 const hot=window.claude?.hot;
 hot?.snapshot(()=>({score:S.score,cur:S.cur,next:S.next,over,ch,bodies:fruits().map(b=>({x:+b.position.x.toFixed(1),y:+b.position.y.toFixed(1),a:+b.angle.toFixed(3),l:b.lvl}))}));
