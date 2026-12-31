@@ -1,6 +1,6 @@
 import {createServer} from 'node:http';
 import {spawn} from 'node:child_process';
-import {mkdtempSync,existsSync} from 'node:fs';
+import {mkdtempSync,existsSync,readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
@@ -9,11 +9,11 @@ export const espera=ms=>new Promise(r=>setTimeout(r,ms));
 
 // O jogo vive num bloco fechado: só a cópia servida ao teste ganha o eval que enxerga lá dentro.
 export async function abrir(paginas){
-  const servidor=createServer((q,r)=>{const html=paginas[q.url.split('?')[0]];if(!html){r.writeHead(404);return r.end()}
+  const servidor=createServer((q,r)=>{const html=paginas[q.url.split('?')[0]];if(!html){const f=q.url.match(/^\/(som\/\w+\.\w+)$/)?.[1];try{r.setHeader('content-type',f.endsWith('js')?'text/javascript':'audio/mpeg');return r.end(readFileSync(new URL('../'+f,import.meta.url)))}catch{r.writeHead(404);return r.end()}}
     r.setHeader('content-type','text/html; charset=utf-8');r.end(html.replace(/\}\s*<\/script>\s*<\/body>/,';window.T=s=>eval(s)}</script></body>'))});
   await new Promise(r=>servidor.listen(0,'127.0.0.1',r));
   const base='http://127.0.0.1:'+servidor.address().port;
-  const proc=spawn(NAVEGADORES.find(p=>p&&existsSync(p)),['--headless=new','--remote-debugging-port=0','--no-first-run','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows','--user-data-dir='+mkdtempSync(join(tmpdir(),'festa-')),'about:blank']);
+  const proc=spawn(NAVEGADORES.find(p=>p&&existsSync(p)),['--headless=new','--remote-debugging-port=0','--no-first-run','--mute-audio','--autoplay-policy=no-user-gesture-required','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows','--user-data-dir='+mkdtempSync(join(tmpdir(),'festa-')),'about:blank']);
   const url=await new Promise((ok,erro)=>{let s='';proc.stderr.on('data',d=>{s+=d;const m=s.match(/ws:\/\/\S+/);if(m)ok(m[0])});setTimeout(()=>erro(Error('navegador não abriu: '+s)),20000)});
   const ws=new WebSocket(url);await new Promise(r=>ws.onopen=r);
   let n=0;const pend=new Map(),erros=[];

@@ -15,6 +15,15 @@ try{
   assert.deepEqual(cortadas,[]);
   passo('nenhuma fruta cortada na borda da figura');
 
+  assert.equal(await a.js(`document.getElementById('musica').paused`),true);
+  await a.T('ligaSom()');await a.ate(`Object.keys(T('ondas')).length===5&&!document.getElementById('musica').paused&&document.getElementById('musica').currentTime>0`);
+  await a.T(`(()=>{const o=ac.createBufferSource.bind(ac);window.N=0;ac.createBufferSource=()=>{N++;return o()}})()`);
+  await a.T(`fresh({});mkFruit(200,1000,3);mkFruit(300,1000,3);0`);await a.ate('N===2');
+  await clica(a,'mu');assert.equal(await a.js(`document.getElementById('musica').paused`),true);
+  await a.T(`fresh({});mkFruit(200,1000,3);mkFruit(300,1000,3);0`);await a.ate(`T('S.score')>0`);assert.equal(await a.js('N'),2);
+  await clica(a,'mu');assert.equal(await a.js(`document.getElementById('musica').paused`),false);await a.T('fresh({})');
+  passo('som: junção toca, música começa no toque, botão cala tudo');
+
   // posições medidas no Fruity Fiesta: maçã solta em y=150 a 30 px por passo
   assert.deepEqual(await a.T(`fresh({});paused=true;(()=>{const f=mkFruit(360,150,5),v=[];Body.setVelocity(f,{x:0,y:30});for(let i=0;i<=35;i++){if(i%5===0)v.push(Math.round(f.position.y));Engine.update(engine,1000/60)}fresh({});return v})()`),[150,300,449,597,746,893,1041,1100]);
   passo('queda igual à do jogo de referência');
